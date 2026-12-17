@@ -2,13 +2,12 @@
 
 import type { MarkdownHeading } from 'astro'
 
-function diveChildren(item: TocItem, depth: number): TocItem[] {
-  if (depth === 1) {
+function findParentChildren(item: TocItem, headingDepth: number): TocItem[] {
+  const lastChild = item.children[item.children.length - 1];
+  if (!lastChild || lastChild.depth >= headingDepth) {
     return item.children;
-  } else {
-    // e.g., 2
-    return diveChildren(item.children[item.children.length - 1], depth - 1);
   }
+  return findParentChildren(lastChild, headingDepth);
 }
 
 interface TocItem extends MarkdownHeading {
@@ -49,8 +48,7 @@ export default function generateToc(headings: MarkdownHeading[], options: Genera
       } else {
         // higher depth
         // push into children, or children' children alike
-        const gap = heading.depth - lastItemInToc.depth;
-        const target = diveChildren(lastItemInToc, gap);
+        const target = findParentChildren(lastItemInToc, heading.depth);
         target.push({
           ...heading,
           children: [],
