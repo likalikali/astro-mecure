@@ -1,6 +1,6 @@
 ---
 import BlurHash from './BlurHash';
-import { getImage  } from 'astro:assets';
+import { getImage } from 'astro:assets';
 import { DEV, FS_PREFIX } from '@/constants';
 import { imageToHashBase64 } from './converter';
 import { twMerge } from 'tailwind-merge';
@@ -23,41 +23,55 @@ const {
   ...rest
 } = Astro.props;
 
-function isESMImportedImage(src: any): src is ImageMetadata |  Promise<{default: ImageMetadata}> {
-  return typeof src === "object";
+function isESMImportedImage(value: any): value is ImageMetadata | Promise<{default: ImageMetadata}> {
+  return typeof value === 'object';
 }
 
-const image = await getImage({
-  src,
-  ...rest,
-})
+const isDirectUrl = typeof src === 'string' && (/^https?:\/\//i.test(src) || src.startsWith('/'));
 
-const additionalAttributes: HTMLAttributes<'img'> = {};
-if (image.srcSet.values.length > 0) {
-  additionalAttributes.srcset = image.srcSet.attribute;
-}
-
+let resolvedSrcUrl = '';
+let additionalAttributes: HTMLAttributes<'img'> = {};
+let imageAttributes: Record<string, any> = {};
 let blurhash: string | undefined = undefined;
-// On Vercel, static assets live on the CDN, not on the function's filesystem.
-// The normal image fallback preserves the layout without a runtime disk read.
-if (DEV && image.options.format !== 'svg' && isESMImportedImage(src)) {
-  const resolvedSrc = 'then' in src ? (await src).default : src;
-  const filePath = new RegExp(`^${FS_PREFIX}([^?#]*)`).exec(resolvedSrc.src)?.[1] ?? '';
-  blurhash = await imageToHashBase64(filePath);
+
+if (isDirectUrl) {
+  resolvedSrcUrl = src;
+  imageAttributes = {
+    alt: rest.alt ?? '',
+    loading: 'lazy',
+    decoding: 'async',
+  };
+} else {
+  const image = await getImage({
+    src,
+    ...rest,
+  });
+  resolvedSrcUrl = image.src;
+  imageAttributes = image.attributes;
+  if (image.srcSet.values.length > 0) {
+    additionalAttributes.srcset = image.srcSet.attribute;
+  }
+  // On Vercel, static assets live on the CDN, not on the function's filesystem.
+  // The normal image fallback preserves the layout without a runtime disk read.
+  if (DEV && image.options.format !== 'svg' && isESMImportedImage(src)) {
+    const resolvedSrc = 'then' in src ? (await src).default : src;
+    const filePath = new RegExp(`^${FS_PREFIX}([^?#]*)`).exec(resolvedSrc.src)?.[1] ?? '';
+    blurhash = await imageToHashBase64(filePath);
+  }
 }
 ---
 {onlyBlur ? (
   blurhash ? (
     <BlurHash
       className={className ?? undefined}
-      src={image.src}
+      src={resolvedSrcUrl}
       blurhash={blurhash}
       fadeOut={false}
       client:load
     />
   ) : (
     <div class={className}>
-      <img src={image.src} class='h-full w-full object-cover blur-xl scale-125' {...additionalAttributes} {...image.attributes} />
+      <img src={resolvedSrcUrl} class='h-full w-full object-cover blur-xl scale-125' {...additionalAttributes} {...imageAttributes} />
     </div>
   )
 ) : (
@@ -65,15 +79,14 @@ if (DEV && image.options.format !== 'svg' && isESMImportedImage(src)) {
     "relative inline-block overflow-hidden",
     className
   )}>
-    {<img src={image.src} class="w-full h-full object-cover" {...additionalAttributes} {...image.attributes} />}
+    <img src={resolvedSrcUrl} class="w-full h-full object-cover" {...additionalAttributes} {...imageAttributes} />
     {blurhash && (
       <BlurHash
         className="absolute inset-0"
-        src={image.src}
+        src={resolvedSrcUrl}
         blurhash={blurhash}
         client:load
       />
     )}
   </div>
 )}
-

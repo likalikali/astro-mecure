@@ -2,6 +2,7 @@ import type { Post } from '@/types';
 import config from '@/config';
 import defaultAvatar from '@/assets/avatar-sakura.webp';
 import { listDocuments, contentScope } from '../../scripts/content-database.js';
+import { isPubliclyPublished } from '../../scripts/cloud-admin-core.js';
 import transformTags from './transformTags';
 import transformCategory from './transformCategory';
 import { encryptProtectedContent, PROTECTED_POST_EXCERPT, PROTECTED_POST_RAW } from './protectedContent';
@@ -10,7 +11,7 @@ export default async function getPosts(): Promise<Post[]> {
   const scope = contentScope.getStore();
   if (scope?.posts) return scope.posts;
   const load = async () => {
-    const records = (await listDocuments()).filter((doc: any) => doc.kind === 'post' && !doc.meta.draft);
+    const records = (await listDocuments()).filter((doc: any) => doc.kind === 'post' && isPubliclyPublished(doc.meta));
     const tags = new Map<string, number>(), categories = new Map<string, number>();
     for (const {meta} of records) {
       for (const tag of meta.tags || []) tags.set(tag, (tags.get(tag) || 0) + 1);

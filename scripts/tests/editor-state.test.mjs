@@ -17,4 +17,17 @@ test('new, saved draft, published and pending edits expose different actions',()
   const loading=editorState(state,true,'正在发布…');
   assert.equal(loading.canDraft,false);assert.equal(loading.canPublish,false);assert.equal(loading.canWithdraw,false);
  }
+ const scheduled={...fresh,sha:'sched',published:false,scheduled:true,scheduledAt:'2099-01-01T00:00:00.000Z'};
+ assert.equal(editorState(scheduled,false).lifecycle,'scheduled');
+ assert.equal(editorState(scheduled,false).publication,'定时发布');
+ assert.equal(editorState(scheduled,false).canCancelSchedule,true);
+ assert.equal(editorState(scheduled,true).canCancelSchedule,false);
+ assert.equal(editorState(scheduled,false).canPublish,true);
+
+ const trashed={...fresh,sha:'trash',deleted:true,published:false};
+ assert.equal(editorState(trashed,false).lifecycle,'trashed');
+ assert.equal(editorState(trashed,false).readOnly,true);
+ assert.equal(editorState(trashed,false).canRestore,true);
+ assert.equal(editorState(trashed,false).canPurge,true);
+ assert.equal(editorState(trashed,false).canPublish,false);
 });
